@@ -1,0 +1,39 @@
+PANDUAN RAPOT KINERJA SAMASTA
+=============================
+
+FILE
+- rapot-core.js     : instrumen 10 indikator, skala 1-5, kategori, dan sambungan data (jangan diedit)
+- rapot-app.js      : halaman publik #rapot, #rapot/<bagian>, #rapot/<bagian>/<YYYY-MM>, #rapot/isi/<kode>
+- rapot.css         : tampilan
+- rapot-config.js   : alamat Google Apps Script (diisi sekali)
+- admin-rapot.html  : admin KPSDM (password, periode, barcode, penilaian, grafik)
+- apps-script-rapot.gs.txt : backend Google Sheets
+- Diubah: index.html (tautan CSS/JS, halaman rapot, PF_OPEN untuk profil), sop-app.js (rute #rapot/...)
+- Dihapus: rapot.js lama (nilai 0-100). admin-rapot.html lama diganti.
+
+ALUR
+1. KPSDM buka admin-rapot.html, masuk dengan password.
+2. Tab Periode: pilih bulan dan tahun, Tambah. Tekan Barcode, bagikan ke para menteri dan kepala.
+3. Menteri scan, pilih bagiannya, menilai tiap anggota (10 indikator, 1-5), Kirim. Bagian yang sudah mengirim
+   hilang dari pilihan periode itu. Salah kirim: KPSDM tekan "Buka lagi".
+4. Tab Penilaian: KPSDM menilai kementerian dan ketuanya, dan bisa mengoreksi nilai anggota.
+5. Tekan "Tampilkan di situs" agar rapot bulan itu muncul di #rapot.
+6. Tab Grafik: donat, batang, garis, radar per periode, kementerian, atau anggota.
+Kategori (total 10 indikator, maks 50): 45-50 Sangat Baik, 38-44 Baik, 30-37 Cukup, 20-29 Kurang, 10-19 Sangat Kurang.
+
+MENGAKTIFKAN PENYIMPANAN BERSAMA (sekali saja, wajib agar barcode bisa dipakai banyak perangkat)
+1. Buat Google Sheet BARU khusus rapot.
+2. Ekstensi > Apps Script. Tempel isi apps-script-rapot.gs.txt.
+3. Isi KODE_ADMIN dengan password admin KPSDM (minimal 6 karakter).
+4. Jalankan fungsi "setup" sekali (beri izin).
+5. Terapkan > Deployment baru > Aplikasi web. Jalankan sebagai: Saya. Akses: Siapa saja.
+6. Salin URL berakhiran /exec ke rapot-config.js (window.RAPOT_ENDPOINT). Tes: buka URL itu di browser,
+   harus muncul "ok":true dan "kode":"sudah diatur".
+7. Bila kode skrip diubah, buat Deployment BARU lalu perbarui URL.
+8. Unggah semua file ke GitHub (menimpa yang lama).
+
+CATATAN
+- Sebelum RAPOT_ENDPOINT diisi, semuanya berjalan dalam "mode uji" (data hanya di peramban itu).
+  Di admin ada tombol "Isi data contoh" untuk melihat tampilan dan grafik.
+- Password admin dicek di server (KODE_ADMIN), bukan di kode situs. Nilai yang diterbitkan bisa dibaca siapa pun.
+- Nilai dikaitkan ke nama di anggota.js. Bila nama diubah di sana, nilai lama dengan nama lama tidak tampil.

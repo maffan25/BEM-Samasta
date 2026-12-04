@@ -199,7 +199,7 @@ function route(){
     if(!pdapp.hidden)resetPd();if(!app.hidden)resetState();
     app.hidden=true;pdapp.hidden=true;rapapp.hidden=true;home.hidden=true;aspapp.hidden=false;setNav("aspirasi");
     document.title="Pujian dan Kritik | BEM STDIIS";if(spy)spy.disconnect();window.scrollTo(0,0);
-  }else if(h==="#rapot"){
+  }else if(/^#rapot(\/|$)/.test(h)){
     if(!pdapp.hidden)resetPd();if(!app.hidden)resetState();
     app.hidden=true;pdapp.hidden=true;aspapp.hidden=true;home.hidden=true;rapapp.hidden=false;setNav("rapot");
     document.title="Rapot Anggota | BEM STDIIS";if(spy)spy.disconnect();if(window.RAPOT_OPEN)window.RAPOT_OPEN();window.scrollTo(0,0);
@@ -227,7 +227,7 @@ document.addEventListener("click",e=>{
   const a=e.target.closest('a[href^="#"]');if(!a)return;
   const h=a.getAttribute("href");if(h.length<2)return;
   e.preventDefault();
-  if(/^#(sop(\/|$)|panduan$|aspirasi$|rapot$)/.test(h)||home.hidden){go(h);return;}
+  if(/^#(sop(\/|$)|panduan$|aspirasi$|rapot(\/|$))/.test(h)||home.hidden){go(h);return;}
   const el=document.getElementById(h.slice(1));
   try{history.pushState(null,"",h);}catch(x){}cur=h;
   if(el)el.scrollIntoView({behavior:"smooth"});

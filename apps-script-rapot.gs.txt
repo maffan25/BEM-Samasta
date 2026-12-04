@@ -1,0 +1,149 @@
+/**
+ * BEM STDIIS | Rapot Kinerja Samasta: penerima nilai dan penyimpan data di Google Sheets.
+ * Tempel seluruh kode ini di Google Sheet BARU: Ekstensi > Apps Script. Panduan: PANDUAN-RAPOT.txt
+ */
+var SHEET_ID = '';     // OPSIONAL: isi ID Spreadsheet bila skrip dibuat terpisah dari Sheet.
+var KODE_ADMIN = '';   // WAJIB: password admin KPSDM (minimal 6 karakter). Jangan dibagikan.
+
+/*ENGINE*/
+var RapotEngine=(function(){
+  var BLN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+  var ok=function(o){o=o||{};o.ok=true;return o;},er=function(e){return {ok:false,error:e};};
+  function find(a,f){for(var i=0;i<a.length;i++)if(f(a[i]))return a[i];return null;}
+  function txt(v,n){return String(v==null?"":v).replace(/[\u0000-\u001f]/g," ").trim().slice(0,n);}
+  function skorOk(s){if(!Array.isArray(s)||s.length!==10)return false;for(var i=0;i<10;i++)if(s[i]!==Math.floor(s[i])||!(s[i]>=1&&s[i]<=5))return false;return true;}
+  function per(db,id){return find(db.periode,function(p){return p.id===id;});}
+  function sesi(db,s){var m=/^(\d{4}-\d{2})\.([a-z0-9]{8,16})$/.exec(String(s||""));var p=m&&per(db,m[1]);return p&&p.token===m[2]?p:null;}
+  function upsert(db,p,u,j,n,s,c,o,t){
+    var r=find(db.nilai,function(x){return x.p===p&&x.u===u&&x.j===j&&x.n===n;});
+    if(!r){r={p:p,u:u,j:j,n:n};db.nilai.push(r);}
+    r.s=s;r.c=c;r.o=o;r.t=t;
+  }
+  var SLUG=/^[a-z0-9-]{2,60}$/;
+  /* db = {periode:[{id,nama,status,terbit,token}], nilai:[{p,u,j,n,s,c,o,t}], kirim:[{p,u,t}]}. Perubahan ditandai db.d=1 */
+  function handle(db,q,cfg){
+    var a=q.aksi,now=cfg.now(),p,u,i;
+    if(a==="publik"){
+      var ids={};
+      var pp=db.periode.filter(function(x){if(x.terbit)ids[x.id]=1;return x.terbit;});
+      return ok({periode:pp.map(function(x){return {id:x.id,nama:x.nama};}),nilai:db.nilai.filter(function(x){return ids[x.p];})});
+    }
+    if(a==="sesi"||a==="kirim"){
+      p=sesi(db,q.sesi);
+      if(!p)return er("sesi");
+      if(p.status!=="buka")return er("tutup");
+      var done=db.kirim.filter(function(k){return k.p===p.id;}).map(function(k){return k.u;});
+      if(a==="sesi")return ok({periode:{id:p.id,nama:p.nama},terisi:done});
+      u=txt(q.unit,60);
+      if(!SLUG.test(u))return er("data");
+      if(done.indexOf(u)>=0)return er("sudah");
+      var L=q.nilai,clean=[];
+      if(!Array.isArray(L)||!L.length||L.length>30)return er("data");
+      for(i=0;i<L.length;i++){
+        var n=txt(L[i]&&L[i].n,80);
+        if(!n||!skorOk(L[i].s))return er("data");
+        clean.push([n,L[i].s,txt(L[i].c,300)]);
+      }
+      clean.forEach(function(r){upsert(db,p.id,u,"anggota",r[0],r[1],r[2],"menteri",now);});
+      db.kirim.push({p:p.id,u:u,t:now});db.d=1;
+      return ok();
+    }
+    if(!cfg.admin(q.kode))return er("kode");
+    if(a==="cek")return ok();
+    if(a==="data")return ok({periode:db.periode,nilai:db.nilai,kirim:db.kirim});
+    if(a==="periode_simpan"){
+      var b=+q.bulan,y=+q.tahun;
+      if(!q.id){
+        if(!(b>=1&&b<=12&&y>=2020&&y<=2100))return er("data");
+        var id=y+"-"+(b<10?"0":"")+b;
+        if(per(db,id))return er("ada");
+        db.periode.push({id:id,nama:BLN[b-1]+" "+y,status:"buka",terbit:false,token:cfg.token()});
+        db.d=1;return ok();
+      }
+      p=per(db,q.id);if(!p)return er("data");
+      if(q.status==="buka"||q.status==="tutup")p.status=q.status;
+      if(typeof q.terbit==="boolean")p.terbit=q.terbit;
+      db.d=1;return ok();
+    }
+    if(a==="periode_token"){p=per(db,q.id);if(!p)return er("data");p.token=cfg.token();db.d=1;return ok();}
+    if(a==="periode_hapus"){
+      p=per(db,q.id);if(!p)return er("data");
+      db.periode=db.periode.filter(function(x){return x!==p;});
+      db.nilai=db.nilai.filter(function(x){return x.p!==p.id;});
+      db.kirim=db.kirim.filter(function(x){return x.p!==p.id;});
+      db.d=1;return ok();
+    }
+    if(a==="nilai_simpan"){
+      p=per(db,q.p);u=txt(q.u,60);
+      var j=q.j==="unit"?"unit":"anggota",nm=j==="unit"?"":txt(q.n,80);
+      if(!p||!SLUG.test(u)||(j==="anggota"&&!nm))return er("data");
+      if(q.s===null){
+        db.nilai=db.nilai.filter(function(x){return !(x.p===p.id&&x.u===u&&x.j===j&&x.n===nm);});
+        db.d=1;return ok();
+      }
+      if(!skorOk(q.s))return er("data");
+      upsert(db,p.id,u,j,nm,q.s,txt(q.c,300),"kpsdm",now);
+      db.d=1;return ok();
+    }
+    if(a==="buka_unit"){
+      db.kirim=db.kirim.filter(function(k){return !(k.p===q.p&&k.u===q.u);});
+      db.d=1;return ok();
+    }
+    return er("aksi");
+  }
+  return {handle:handle,BLN:BLN};
+})();
+
+var TAB = {periode: ['id','nama','status','terbit','token'], nilai: ['periode','unit','jenis','nama','skor','catatan','oleh','waktu'], kirim: ['periode','unit','waktu']};
+function ss_() { return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet(); }
+function tab_(n) {
+  var s = ss_(), sh = s.getSheetByName(n);
+  if (!sh) { sh = s.insertSheet(n); sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).setNumberFormat('@'); sh.appendRow(TAB[n]); }
+  return sh;
+}
+function rows_(n) { var sh = tab_(n), l = sh.getLastRow(); return l > 1 ? sh.getRange(2, 1, l - 1, TAB[n].length).getValues() : []; }
+function put_(n, rows) {
+  var sh = tab_(n), l = sh.getLastRow();
+  if (l > 1) sh.getRange(2, 1, l - 1, TAB[n].length).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, TAB[n].length).setValues(rows);
+}
+function load_() {
+  var db = {periode: [], nilai: [], kirim: []};
+  rows_('periode').forEach(function (r) { db.periode.push({id: String(r[0]), nama: String(r[1]), status: String(r[2]), terbit: /true/i.test(String(r[3])), token: String(r[4])}); });
+  rows_('nilai').forEach(function (r) { var s; try { s = JSON.parse(r[4]); } catch (e) { return; } db.nilai.push({p: String(r[0]), u: String(r[1]), j: String(r[2]), n: String(r[3]), s: s, c: String(r[5]), o: String(r[6]), t: String(r[7])}); });
+  rows_('kirim').forEach(function (r) { db.kirim.push({p: String(r[0]), u: String(r[1]), t: String(r[2])}); });
+  return db;
+}
+function save_(db) {
+  put_('periode', db.periode.map(function (p) { return [p.id, p.nama, p.status, String(!!p.terbit), p.token]; }));
+  put_('nilai', db.nilai.map(function (x) { return [x.p, x.u, x.j, x.n, JSON.stringify(x.s), x.c || '', x.o || '', x.t || '']; }));
+  put_('kirim', db.kirim.map(function (k) { return [k.p, k.u, k.t || '']; }));
+}
+function admin_(kode) {
+  var c = CacheService.getScriptCache(), f = Number(c.get('gagal') || 0);
+  if (f >= 10 || KODE_ADMIN.length < 6) return false;      // ditahan 10 menit setelah 10 kali salah
+  if (String(kode) === KODE_ADMIN) return true;
+  c.put('gagal', String(f + 1), 600);
+  return false;
+}
+function tok_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 10); }
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+function doPost(e) {
+  var q;
+  try { q = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return out_({ok: false, error: 'data'}); }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var db = load_(), r = RapotEngine.handle(db, q, {now: function () { return new Date().toISOString(); }, token: tok_, admin: admin_});
+    if (db.d) save_(db);
+    return out_(r);
+  } catch (err) {
+    console.error(err);
+    return out_({ok: false, error: 'server'});
+  } finally {
+    lock.releaseLock();
+  }
+}
+function doGet() { return out_({ok: true, sheet: 'terhubung', kode: KODE_ADMIN.length >= 6 ? 'sudah diatur' : 'BELUM diatur'}); }
+function setup() { rows_('periode'); rows_('nilai'); rows_('kirim'); }
