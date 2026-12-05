@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Admin KPSDM | Rapot Kinerja Samasta</title>
-<link rel="stylesheet" href="rapot.css">
+<link rel="stylesheet" href="rapot.css?v=3">
 <style>
 :root{--ink:#0d2a38;--gold:#f8d24a;--paper:#fffbef;--sand:#f6efd5;--line:#e6dbb4;--muted:#5d6b73;--green:#14705a;--red:#b3261e;--serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--shadow:0 1px 2px rgba(13,42,56,.06),0 8px 24px -12px rgba(13,42,56,.18)}
 *{box-sizing:border-box;margin:0}[hidden]{display:none!important}
@@ -54,15 +54,16 @@ dialog{border:0;border-radius:22px;padding:0;width:min(520px,calc(100vw - 20px))
 </div>
 
 <div id="adm" hidden>
-  <header><div class="wrap"><h1>Rapot Kinerja Samasta<small>Admin KPSDM · periode, barcode, penilaian, dan grafik</small></h1><button class="btn sm" id="out" style="color:#fff;border-color:#cde0dc">Keluar</button></div></header>
+  <header><div class="wrap"><h1>Rapot Kinerja Samasta<small>Admin KPSDM · periode, barcode, nilai menteri, nilai anggota, dan grafik</small></h1><button class="btn sm" id="out" style="color:#fff;border-color:#cde0dc">Keluar</button></div></header>
   <div class="tabs"><div class="wrap" role="tablist">
     <button role="tab" data-t="per" aria-selected="true">Periode</button>
-    <button role="tab" data-t="nil" aria-selected="false">Penilaian</button>
+    <button role="tab" data-t="men" aria-selected="false">Nilai Menteri</button>
+    <button role="tab" data-t="nil" aria-selected="false">Nilai Anggota</button>
     <button role="tab" data-t="gr" aria-selected="false">Grafik</button>
   </div></div>
   <main class="wrap">
     <div class="warn" id="uji" hidden><b>Mode uji.</b> Data hanya tersimpan di peramban ini. Agar barcode bisa dipindai perangkat lain dan data dibagi ke semua orang, isi <b>RAPOT_ENDPOINT</b> di rapot-config.js (lihat PANDUAN-RAPOT.txt). <button class="btn sm" id="seed">Isi data contoh</button></div>
-    <section id="t-per"></section><section id="t-nil" hidden></section><section id="t-gr" hidden></section>
+    <section id="t-per"></section><section id="t-men" hidden></section><section id="t-nil" hidden></section><section id="t-gr" hidden></section>
   </main>
 </div>
 
@@ -111,10 +112,10 @@ function load(){return call("data").then(function(r){if(!r.ok){if(r.error==="kod
 document.querySelector(".tabs").onclick=function(e){
   var b=e.target.closest("[data-t]");if(!b)return;
   [].forEach.call(this.querySelectorAll("[data-t]"),function(x){x.setAttribute("aria-selected",String(x===b));});
-  ["per","nil","gr"].forEach(function(k){$("t-"+k).hidden=k!==b.getAttribute("data-t");});
+  ["per","men","nil","gr"].forEach(function(k){$("t-"+k).hidden=k!==b.getAttribute("data-t");});
   draw();
 };
-function draw(){drawP();drawN();drawG();}
+function draw(){drawP();drawM();drawN();drawG();}
 
 /* ===== Periode ===== */
 function drawP(){
@@ -158,13 +159,14 @@ var NP=null,NU=null,SK=null,SKv=[];
 function subjects(u){return u.anggota.map(function(n,i){return {j:i?"anggota":"menteri",n:n,l:n,s:i?"Anggota · dinilai "+u.jab.toLowerCase():u.jab+" · dinilai KPSDM"};});}
 function drawN(){
   var ps=PS();
-  if(!ps.length){$("t-nil").innerHTML='<div class="empty">Tambahkan periode terlebih dahulu.</div>';return;}
+  if(!ps.length){$("t-nil").innerHTML='<div class="empty">Tambahkan periode terlebih dahulu di tab Periode.</div>';return;}
   if(!NP||!find(ps,function(p){return p.id===NP;}))NP=ps[ps.length-1].id;
   if(!NU)NU=U[0].slug;
   var u=find(U,function(x){return x.slug===NU;}),kr=find(S.kirim,function(k){return k.p===NP&&k.u===NU;});
   var o='<div class="panel"><div class="row"><select id="np" aria-label="Periode">'+ps.map(function(p){return '<option value="'+p.id+'"'+(p.id===NP?" selected":"")+'>'+esc(p.nama)+'</option>';}).join("")+'</select><select id="nu" aria-label="Bagian">'+U.map(function(x){return '<option value="'+x.slug+'"'+(x.slug===NU?" selected":"")+'>'+esc(x.nama)+'</option>';}).join("")+'</select></div></div>';
-  o+='<div class="panel"><div class="row"><b class="grow">'+esc(u.nama)+'</b>'+(kr?'<span class="pill ok">Anggota sudah dinilai '+esc(u.jab.toLowerCase())+'</span><button class="btn sm" data-a="bk">Buka lagi</button>':'<span class="pill">Anggota belum dinilai '+esc(u.jab.toLowerCase())+'</span>')+'</div><p style="font-size:13.5px;color:var(--muted);margin-top:6px">KPSDM menilai <b>'+esc(u.jab.toLowerCase())+'</b> pada 5 indikator kepemimpinan. Nilai anggota (5 indikator) diisi '+esc(u.jab.toLowerCase())+' lewat barcode; kamu tetap bisa mengoreksinya di sini.</p></div>';
+  o+='<div class="panel"><div class="row"><b class="grow">'+esc(u.nama)+'</b>'+(kr?'<span class="pill ok">Anggota sudah dinilai '+esc(u.jab.toLowerCase())+'</span><button class="btn sm" data-a="bk">Buka lagi</button>':'<span class="pill">Anggota belum dinilai '+esc(u.jab.toLowerCase())+'</span>')+'</div><p style="font-size:13.5px;color:var(--muted);margin-top:6px">Penilaian <b>'+esc(u.jab.toLowerCase())+'</b> oleh KPSDM ada di tab <b>Nilai Menteri</b>. Nilai anggota (5 indikator) diisi '+esc(u.jab.toLowerCase())+' lewat barcode; kamu tetap bisa mengoreksinya di sini.</p></div>';
   o+=subjects(u).map(function(x,i){
+    if(x.j==="menteri")return "";
     var r=recN(NP,NU,x.j,x.n);
     return '<div class="mem"'+(r?' style="--c:'+R.kat(tt(r)).c+'"':"")+'><div><b>'+esc(x.l)+'</b><small>'+x.s+(r?" · diisi "+(r.o==="menteri"?"menteri":r.o==="kpsdm"?"KPSDM":"contoh"):"")+'</small></div>'+(r?'<strong style="font:700 18px var(--serif)">'+fm(tt(r))+'<small style="display:inline;font:500 12px var(--sans)">/'+R.MAX+'</small></strong>'+kcp(tt(r)):'<span class="pill">Belum dinilai</span>')+'<button class="btn sm '+(r?"":"gold")+'" data-a="sk" data-i="'+i+'">'+(r?"Ubah":"Isi")+'</button></div>';
   }).join("");
@@ -186,6 +188,38 @@ $("sk-ok").onclick=function(){
   $("dlg-sk").close();act("nilai_simpan",{p:NP,u:NU,j:SK.j,n:SK.n,s:Array.prototype.slice.call(SKv),c:$("sk-c").value},"Nilai disimpan.");
 };
 $("sk-del").onclick=function(){if(!confirm("Hapus nilai ini?"))return;$("dlg-sk").close();act("nilai_simpan",{p:NP,u:NU,j:SK.j,n:SK.n,s:null},"Nilai dihapus.");};
+
+
+/* ===== Nilai Menteri: KPSDM menilai semua menteri/kepala bagian dalam satu daftar ===== */
+function drawM(){
+  var ps=PS(),el=$("t-men");
+  if(!ps.length){el.innerHTML='<div class="empty"><b>Belum ada periode.</b><br>Buka tab <b>Periode</b>, tambahkan bulan penilaian, lalu kembali ke sini untuk menilai menteri.</div>';return;}
+  if(!NP||!find(ps,function(p){return p.id===NP;}))NP=ps[ps.length-1].id;
+  var done=U.filter(function(u){return recN(NP,u.slug,"menteri",u.anggota[0]);}).length,pct=Math.round(done/U.length*100);
+  var o='<div class="panel"><h2>Nilai menteri dan kepala bagian</h2><div class="row"><select id="mp" aria-label="Periode">'+ps.map(function(p){return '<option value="'+p.id+'"'+(p.id===NP?" selected":"")+'>'+esc(p.nama)+'</option>';}).join("")+'</select></div>'+
+    '<div class="prog"><i style="width:'+pct+'%"></i></div><small style="color:var(--muted)">'+done+' dari '+U.length+' menteri/kepala sudah kamu nilai · 5 indikator, skala 1–5, maksimum '+R.MAX+'</small></div>';
+  [["Kementerian","Kementerian"],["Biro","Biro"],["Pengawas","Inspektorat"]].forEach(function(g){
+    var L=U.filter(function(u){return u.grup===g[0];});if(!L.length)return;
+    o+='<h3 style="font:700 15px var(--sans);color:var(--green);margin:22px 0 0">'+g[1]+'</h3>';
+    o+=L.map(function(u){
+      var n=u.anggota[0],r=recN(NP,u.slug,"menteri",n);
+      return '<div class="mem"'+(r?' style="--c:'+R.kat(tt(r)).c+'"':"")+'><div><b>'+esc(n||"(belum ada nama)")+'</b><small>'+esc(u.jab)+' · '+esc(u.nama)+'</small></div>'+
+        (r?'<strong style="font:700 18px var(--serif)">'+fm(tt(r))+'<small style="display:inline;font:500 12px var(--sans)">/'+R.MAX+'</small></strong>'+kcp(tt(r)):'<span class="pill">Belum dinilai</span>')+
+        '<button class="btn sm '+(r?"":"gold")+'" data-u="'+u.slug+'"'+(n?"":" disabled")+'>'+(r?"Ubah":"Nilai")+'</button></div>';
+    }).join("");
+  });
+  el.innerHTML=o;
+}
+$("t-men").onchange=function(e){if(e.target.id==="mp"){NP=e.target.value;draw();}};
+$("t-men").onclick=function(e){
+  var b=e.target.closest("[data-u]");if(!b)return;
+  var u=find(U,function(z){return z.slug===b.getAttribute("data-u");}),n=u&&u.anggota[0];if(!n)return;
+  var r=recN(NP,u.slug,"menteri",n);
+  NU=u.slug;SK={j:"menteri",n:n,l:n+" ("+u.jab+")"};SKv=r?r.s.slice():[];
+  $("sk-t").textContent=n+" · "+find(S.periode,function(p){return p.id===NP;}).nama;
+  $("sk-leg").innerHTML=R.legend();R.rows($("sk-rows"),SKv,null,"menteri");$("sk-c").value=r?(r.c||""):"";$("sk-del").hidden=!r;
+  $("dlg-sk").showModal();
+};
 
 /* ===== Grafik: donat, batang, garis, radar (skala 5 sampai 25) ===== */
 var PAL=["#14705a","#c9962c","#3f6fb5","#b3261e","#7a4fa3","#d9742a","#2a9d8f","#8a6a2f","#e76f9a","#5b8c2a","#0d2a38","#6c757d"];

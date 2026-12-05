@@ -1,13 +1,13 @@
 /* rapot-app.js: halaman publik Rapot Kinerja (per orang).
-   #rapot                              daftar semua menteri dan anggota (cari nama, saring jenis bagian)
-   #rapot/<bagian>                     daftar orang di satu bagian
+   #rapot                              sampul buku per bagian (Kementerian, Biro, Inspektorat); mengetik di kolom cari menampilkan daftar nama
+   #rapot/<bagian>                     menteri/kepala lalu anggota di satu bagian
    #rapot/<bagian>/<nama>              rapot satu orang (periode terbaru)
    #rapot/<bagian>/<nama>/<YYYY-MM>    rapot satu orang pada periode itu
    #rapot/isi/<kode>                   formulir penilaian anggota (dari barcode KPSDM), tiap bagian hanya bisa mengirim sekali */
 (function(){
 "use strict";
 var app=document.getElementById("rapot-app");if(!app||!window.Rapot)return;
-var R=window.Rapot,V=document.getElementById("rp-view"),U=R.units(),P=R.people(),D=null,T=0,IDX={},ST={q:"",g:"*"},SPY=null;
+var R=window.Rapot,V=document.getElementById("rp-view"),U=R.units(),P=R.people(),D=null,T=0,IDX={},ST={q:"",g:"*"},SPY=null,LU="";
 var $=function(i){return document.getElementById(i);};
 var esc=function(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});};
 var fm=function(v){return (Math.round(v*10)/10).toString().replace(".",",");};
@@ -59,23 +59,52 @@ function listOut(only){
     });
     if(!L.length)return;
     n+=L.length;
-    o+='<h2 class="sp-gh">'+esc(u.nama)+' <small>· '+L.length+' orang</small></h2><div class="rp-list">'+L.map(card).join("")+'</div>';
+    if(only){
+      var ld=L.filter(function(x){return x.lead;}),mb=L.filter(function(x){return !x.lead;});
+      if(ld.length)o+='<h3 class="sp-gh">'+esc(u.jab)+'</h3><div class="rp-list rp-one">'+ld.map(card).join("")+'</div>';
+      if(mb.length)o+='<h3 class="sp-gh">Anggota <small>· '+mb.length+' orang</small></h3><div class="rp-list">'+mb.map(card).join("")+'</div>';
+    }else o+='<h3 class="sp-gh">'+esc(u.nama)+' <small>· '+L.length+' orang</small></h3><div class="rp-list">'+L.map(card).join("")+'</div>';
   });
   $("rp-out").innerHTML=o||'<p class="sp-empty">Tidak ada nama yang cocok dengan pencarian.</p>';
   var c=$("rp-cnt");if(c)c.textContent=n+" orang";
 }
+/* Sampul buku per bagian (tampilan awal #rapot) */
+var GR=[["Kementerian","Kementerian"],["Biro","Biro"],["Pengawas","Inspektorat"]];
+function cover(u,i){
+  var m=/^(Kementerian|Biro)\s+(.+)$/.exec(u.nama),k=m?m[1]:"Pengawas",t=(m?m[2]:u.nama).replace(/\s*\([^)]*\)\s*/g," ").trim();
+  var href="#rapot/"+u.slug;
+  return '<article class="pd-book" style="--i:'+i+'"><a class="rp-cv" href="'+href+'" aria-label="Buka rapot '+esc(u.nama)+'"><div class="pd-cover"><span class="pd-mark"></span><small>RAPOT KINERJA</small><b class="pd-kick">'+esc(k)+'</b><h4>'+esc(t)+'</h4><i class="pd-foot">BEM STDIIS · Kabinet Samasta</i></div></a>'+
+    '<div class="pd-act"><a class="btn btn-line pd-open" href="'+href+'">Buka</a><button type="button" class="btn btn-gold pd-dl" data-pdf="'+u.slug+'">Unduh PDF</button></div></article>';
+}
+function coverOut(){
+  var o="",n=0,i=0;
+  GR.forEach(function(g){
+    if(ST.g!=="*"&&ST.g!==g[0])return;
+    var L=U.filter(function(u){return u.grup===g[0];});
+    if(!L.length)return;
+    n+=L.length;
+    o+='<h3 class="sp-gh">'+g[1]+'</h3><div class="pd-books fresh">'+L.map(function(u){return cover(u,i++);}).join("")+'</div>';
+  });
+  $("rp-out").innerHTML=o||'<p class="sp-empty">Belum ada bagian.</p>';
+  var c=$("rp-cnt");if(c)c.textContent=n+" bagian";
+}
+function paint(only){if(!only&&!ST.q.trim())coverOut();else listOut(only);}
 function listV(only){
-  var u=only&&unit(only),GR=[["*","Semua"],["Kementerian","Kementerian"],["Biro","Biro"],["Pengawas","Inspektorat"]];
-  var title=u?esc(u.nama):"Rapot Anggota",crumb=u?home+'<a href="#rapot">Rapot</a> / '+esc(u.pendek):home+"Rapot";
-  var o='<div class="sp-top"><div class="wrap"><p class="sp-crumb">'+crumb+'</p><h1>'+title+'</h1><p class="sp-lead">'+(u?"Ketuk nama untuk membuka rapot pribadinya.":"Setiap menteri dan anggota punya rapot pribadi. Cari namanya, lalu ketuk untuk membuka.")+'</p>';
-  o+='<label class="sp-search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="rp-q" type="search" autocomplete="off" placeholder="Cari nama, bagian, atau jabatan" aria-label="Cari nama" value="'+esc(ST.q)+'"></label>';
-  if(!u)o+='<div class="sp-chips" id="rp-gr" role="group" aria-label="Jenis bagian">'+GR.map(function(g){return '<button type="button" class="chip" data-g="'+g[0]+'" aria-pressed="'+(ST.g===g[0])+'">'+g[1]+'</button>';}).join("")+'</div>';
-  o+='<p class="rp-cnt" id="rp-cnt" aria-live="polite"></p></div></div><div class="sp-res"><div class="wrap">';
+  var u=only&&unit(only);
+  if(LU!==(only||"")){ST.q="";LU=only||"";}
+  var title=u?esc(u.nama):"Rapot Kinerja Samasta",crumb=u?home+'<a href="#rapot">Rapot</a> / '+esc(u.pendek):home+"Rapot";
+  var o='<div class="sp-top'+(u?' rp-ut':'')+'"><div class="wrap"><p class="sp-crumb">'+crumb+'</p><h1>'+title+'</h1><p class="sp-lead">'+(u?"Menteri atau kepala bagian di atas, anggota di bawahnya. Ketuk satu nama untuk membuka rapot pribadinya.":"Pilih bagianmu, lalu buka untuk melihat rapot menteri dan anggotanya.")+'</p>';
+  o+='<label class="sp-search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="rp-q" type="search" autocomplete="off" placeholder="'+(u?"Cari nama di bagian ini":"Cari nama, bagian, atau jabatan")+'" aria-label="Cari nama" value="'+esc(ST.q)+'"></label>';
+  if(!u)o+='<div class="sp-chips" id="rp-gr" role="group" aria-label="Jenis bagian">'+[["*","Semua"]].concat(GR).map(function(g){return '<button type="button" class="chip" data-g="'+g[0]+'" aria-pressed="'+(ST.g===g[0])+'">'+g[1]+'</button>';}).join("")+'</div>';
+  o+='<p class="rp-cnt" id="rp-cnt" aria-live="polite"></p>';
+  if(u)o+='<p class="rp-pdf"><button type="button" class="btn btn-gold" data-pdf="'+u.slug+'">Unduh PDF</button></p>';
+  o+='</div></div><div class="sp-res"><div class="wrap">';
   if(D.err)o+='<p class="rs-warn">Data rapot belum bisa dimuat. Periksa koneksi lalu muat ulang.</p>';
-  o+='<div id="rp-out"></div><p class="rp-adm"><a href="admin-rapot.html">Khusus KPSDM</a></p></div></div>';
-  V.innerHTML=o;listOut(only);
-  $("rp-q").oninput=function(){ST.q=this.value;listOut(only);};
-  var g=$("rp-gr");if(g)g.onclick=function(e){var b=e.target.closest("[data-g]");if(!b)return;ST.g=b.getAttribute("data-g");[].forEach.call(g.querySelectorAll("[data-g]"),function(x){x.setAttribute("aria-pressed",String(x===b));});listOut(only);};
+  o+='<div id="rp-out"></div>'+(u?'<p class="rp-back"><a href="#rapot">← Semua bagian</a></p>':'')+'<p class="rp-adm"><a href="admin-rapot.html">Khusus KPSDM</a></p></div></div>';
+  V.innerHTML=o;paint(only);
+  $("rp-q").oninput=function(){ST.q=this.value;paint(only);};
+  var g=$("rp-gr");if(g)g.onclick=function(e){var b=e.target.closest("[data-g]");if(!b)return;ST.g=b.getAttribute("data-g");[].forEach.call(g.querySelectorAll("[data-g]"),function(x){x.setAttribute("aria-pressed",String(x===b));});paint(only);};
+  if(u&&ST.print){ST.print=0;setTimeout(function(){window.print();},500);}
 }
 
 /* ===== Rapot satu orang, tersusun seperti dokumen buku panduan ===== */
@@ -84,7 +113,7 @@ function docV(x,pid){
   ps.forEach(function(p){if(p.id===pid)cur=p;});
   if(!cur&&ps.length)cur=ps[ps.length-1];
   var r=cur&&rec(cur.id,x),IND=R.ind(x.kind),t=r&&tt(r),k=r&&R.kat(t),pv=r&&before(cur.id,x);
-  var o='<div class="sp-doc"><div class="wrap"><a class="sp-back" href="#rapot">← Semua anggota</a>';
+  var o='<div class="sp-doc"><div class="wrap"><a class="sp-back" href="#rapot/'+u.slug+'">← '+esc(u.pendek)+'</a>';
   o+='<header class="sp-dh"><span class="sp-code">'+(x.lead?"RAPOT "+esc(x.unit.jab).toUpperCase():"RAPOT ANGGOTA")+'</span><h2>'+esc(x.nama)+'</h2><div class="sp-meta"><span><b>Bagian</b> '+esc(u.nama)+'</span><span><b>Jabatan</b> '+esc(x.jab)+'</span>'+(cur?'<span><b>Periode</b> '+esc(cur.nama)+'</span><span><b>Predikat</b> '+esc(k.n)+'</span>':"")+'</div>'+
     '<p class="sp-goal">'+(x.lead?"Dinilai oleh KPSDM pada lima indikator kepemimpinan bagian.":"Dinilai oleh "+esc(u.jab.toLowerCase())+" pada lima indikator kinerja pribadi.")+'</p><button type="button" class="btn btn-gold rp-prof" data-prof>Lihat profil</button></header>';
   if(!cur){
@@ -192,6 +221,8 @@ window.RAPOT_OPEN=function(){
 };
 var dlg=$("rp-dlg");if(dlg)dlg.addEventListener("click",function(e){if(e.target===this)this.close();});
 V.addEventListener("click",function(e){
+  var d=e.target.closest("[data-pdf]");
+  if(d){var sl=d.getAttribute("data-pdf"),here=location.hash.slice(1).split("?")[0]===("rapot/"+sl);ST.print=1;if(here){ST.print=0;window.print();}else location.hash="#rapot/"+sl;return;}
   var t=e.target.closest("[data-prof]");if(!t)return;
   var h=location.hash.slice(1).split("?")[0].split("/"),u=unit(h[1]),x=u&&person(u.slug,decodeURIComponent(h[2]||""));
   if(x&&window.PF_OPEN)window.PF_OPEN(unitPeople(x.unit),x.i);

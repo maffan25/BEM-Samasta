@@ -11,7 +11,8 @@ FILE
 - Diubah: index.html (versi file CSS/JS), rapot-app.js, rapot-core.js, rapot.css, admin-rapot.html, apps-script-rapot.gs.txt
 
 TAMPILAN PUBLIK
-- #rapot menampilkan semua menteri/kepala dan anggota, bisa dicari berdasarkan nama dan disaring per jenis bagian.
+- #rapot menampilkan sampul buku per bagian (Kementerian, Biro, Inspektorat), sama seperti halaman Buku Panduan. Mengetik di kolom cari menampilkan daftar nama.
+- Ketuk sampul atau tombol Buka: muncul menteri/kepala di atas dan anggota di bawahnya. Tombol Unduh PDF membuka dialog cetak (pilih Simpan sebagai PDF).
 - Ketuk satu nama untuk membuka rapot pribadinya. Rapot tersusun seperti dokumen buku panduan:
   1 Identitas, 2 Ringkasan nilai, 3 Tabel penilaian, 4 Perkembangan per periode, 5 Catatan penilai, 6 Skala dan predikat.
 - Bila orang itu punya lebih dari satu periode, pilihan periode muncul di atas dokumen.
@@ -31,7 +32,7 @@ ALUR
 2. Tab Periode: pilih bulan dan tahun, Tambah. Tekan Barcode, bagikan ke para menteri dan kepala.
 3. Menteri scan, pilih bagiannya, menilai tiap anggotanya (5 indikator, 1-5), Kirim. Bagian yang sudah mengirim
    hilang dari pilihan periode itu. Salah kirim: KPSDM tekan "Buka lagi".
-4. Tab Penilaian: KPSDM menilai menteri/kepala tiap bagian (5 indikator), dan bisa mengoreksi nilai anggota.
+4. Tab Nilai Menteri: KPSDM menilai semua menteri/kepala dalam satu daftar (5 indikator). Tab Nilai Anggota: mengoreksi nilai anggota. Periode harus sudah ditambahkan lebih dulu.
 5. Tekan "Tampilkan di situs" agar rapot bulan itu muncul di #rapot.
 6. Tab Grafik: donat, batang, garis, radar per periode, bagian, atau orang.
 
