@@ -86,7 +86,7 @@ var esc=function(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){re
 var fm=function(v){return (Math.round(v*10)/10).toString().replace(".",",");};
 var PS=function(){return S.periode.slice().sort(function(a,b){return a.id<b.id?-1:1;});};
 var find=function(a,f){return a.filter(f)[0];};
-var recN=function(p,u,j,n){return find(S.nilai,function(x){return x.p===p&&x.u===u&&x.j===j&&(j==="unit"||x.n===n);});};
+var recN=function(p,u,j,n){return find(S.nilai,function(x){return x.p===p&&x.u===u&&x.j===j&&x.n===n;});};
 var tt=function(r){return R.tot(r.s);};
 var kcp=function(t){var k=R.kat(t);return '<span class="rp-k" style="--c:'+k.c+'">'+k.n+'</span>';};
 function toast(t){var e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove("on");},2600);}
@@ -105,7 +105,7 @@ $("lf").onsubmit=function(e){
 };
 $("out").onclick=out;
 if(kode)call("cek").then(function(r){if(r.ok)enter();else out();});
-function load(){return call("data").then(function(r){if(!r.ok){if(r.error==="kode")out();else toast("Gagal memuat data.");return;}S=r;draw();});}
+function load(){return call("data").then(function(r){if(!r.ok){if(r.error==="kode")out();else toast("Gagal memuat data.");return;}S=r;S.nilai=S.nilai.filter(R.valid);draw();});}
 
 /* Tab */
 document.querySelector(".tabs").onclick=function(e){
@@ -124,7 +124,7 @@ function drawP(){
   ps.forEach(function(p){
     var done=S.kirim.filter(function(k){return k.p===p.id;}).map(function(k){return k.u;}),pct=Math.round(done.length/U.length*100);
     o+='<article class="card" data-id="'+p.id+'"><div class="row"><h3 class="grow" style="margin:0">'+esc(p.nama)+'</h3><span class="pill '+(p.status==="buka"?"ok":"no")+'">'+(p.status==="buka"?"Penilaian dibuka":"Penilaian ditutup")+'</span><span class="pill '+(p.terbit?"ok":"")+'">'+(p.terbit?"Tampil di situs":"Disembunyikan")+'</span></div>'+
-      '<div class="prog"><i style="width:'+pct+'%"></i></div><small style="color:var(--muted)">'+done.length+' dari '+U.length+' bagian sudah mengisi</small>'+
+      '<div class="prog"><i style="width:'+pct+'%"></i></div><small style="color:var(--muted)">'+done.length+' dari '+U.length+' bagian sudah mengisi · '+S.nilai.filter(function(x){return x.p===p.id&&x.j==="menteri";}).length+' dari '+U.length+' menteri/kepala sudah dinilai KPSDM</small>'+
       '<ul class="uchk">'+U.map(function(u){var d=done.indexOf(u.slug)>=0;return '<li class="'+(d?"on":"")+'"><span class="ck">'+(d?"✓":"○")+'</span><span class="grow">'+esc(u.pendek)+'</span>'+(d?'<button class="btn sm" data-a="bk" data-u="'+u.slug+'">Buka lagi</button>':"")+'</li>';}).join("")+'</ul>'+
       '<div class="row"><button class="btn sm dark" data-a="qr">Barcode</button><button class="btn sm" data-a="st">'+(p.status==="buka"?"Tutup penilaian":"Buka penilaian")+'</button><button class="btn sm" data-a="tb">'+(p.terbit?"Sembunyikan dari situs":"Tampilkan di situs")+'</button><span class="grow"></span><button class="btn sm red" data-a="del">Hapus</button></div></article>';
   });
@@ -153,8 +153,9 @@ $("qr-cp").onclick=function(){var l=link(QP);if(navigator.clipboard)navigator.cl
 $("qr-dl").onclick=function(){var c=document.createElement("canvas");QR.canvas(c,QR.make(link(QP)),12,3);var a=document.createElement("a");a.href=c.toDataURL("image/png");a.download="barcode-rapot-"+QP.id+".png";document.body.appendChild(a);a.click();a.remove();};
 $("qr-new").onclick=function(){if(!confirm("Buat barcode baru? Barcode lama langsung tidak berlaku."))return;call("periode_token",{id:QP.id}).then(function(r){if(!r.ok){toast("Gagal.");return;}call("data").then(function(d){if(d.ok){S=d;QP=find(S.periode,function(x){return x.id===QP.id;});showQR(QP);draw();}});});};
 
-/* ===== Penilaian oleh KPSDM ===== */
+/* ===== Penilaian oleh KPSDM: menteri/kepala dinilai KPSDM, anggota bisa dikoreksi ===== */
 var NP=null,NU=null,SK=null,SKv=[];
+function subjects(u){return u.anggota.map(function(n,i){return {j:i?"anggota":"menteri",n:n,l:n,s:i?"Anggota · dinilai "+u.jab.toLowerCase():u.jab+" · dinilai KPSDM"};});}
 function drawN(){
   var ps=PS();
   if(!ps.length){$("t-nil").innerHTML='<div class="empty">Tambahkan periode terlebih dahulu.</div>';return;}
@@ -162,14 +163,13 @@ function drawN(){
   if(!NU)NU=U[0].slug;
   var u=find(U,function(x){return x.slug===NU;}),kr=find(S.kirim,function(k){return k.p===NP&&k.u===NU;});
   var o='<div class="panel"><div class="row"><select id="np" aria-label="Periode">'+ps.map(function(p){return '<option value="'+p.id+'"'+(p.id===NP?" selected":"")+'>'+esc(p.nama)+'</option>';}).join("")+'</select><select id="nu" aria-label="Bagian">'+U.map(function(x){return '<option value="'+x.slug+'"'+(x.slug===NU?" selected":"")+'>'+esc(x.nama)+'</option>';}).join("")+'</select></div></div>';
-  o+='<div class="panel"><div class="row"><b class="grow">'+esc(u.nama)+'</b>'+(kr?'<span class="pill ok">Diisi menteri</span><button class="btn sm" data-a="bk">Buka lagi</button>':'<span class="pill">Belum diisi menteri</span>')+'</div><p style="font-size:13.5px;color:var(--muted);margin-top:6px">KPSDM menilai kementerian dan ketuanya. Nilai anggota diisi menteri lewat barcode; kamu tetap bisa mengoreksinya di sini.</p></div>';
+  o+='<div class="panel"><div class="row"><b class="grow">'+esc(u.nama)+'</b>'+(kr?'<span class="pill ok">Anggota sudah dinilai '+esc(u.jab.toLowerCase())+'</span><button class="btn sm" data-a="bk">Buka lagi</button>':'<span class="pill">Anggota belum dinilai '+esc(u.jab.toLowerCase())+'</span>')+'</div><p style="font-size:13.5px;color:var(--muted);margin-top:6px">KPSDM menilai <b>'+esc(u.jab.toLowerCase())+'</b> pada 5 indikator kepemimpinan. Nilai anggota (5 indikator) diisi '+esc(u.jab.toLowerCase())+' lewat barcode; kamu tetap bisa mengoreksinya di sini.</p></div>';
   o+=subjects(u).map(function(x,i){
     var r=recN(NP,NU,x.j,x.n);
-    return '<div class="mem"'+(r?' style="--c:'+R.kat(tt(r)).c+'"':"")+'><div><b>'+esc(x.l)+'</b><small>'+x.s+(r?" · diisi "+(r.o==="menteri"?"menteri":r.o==="kpsdm"?"KPSDM":"contoh"):"")+'</small></div>'+(r?'<strong style="font:700 18px var(--serif)">'+fm(tt(r))+'</strong>'+kcp(tt(r)):'<span class="pill">Belum dinilai</span>')+'<button class="btn sm '+(r?"":"gold")+'" data-a="sk" data-i="'+i+'">'+(r?"Ubah":"Isi")+'</button></div>';
+    return '<div class="mem"'+(r?' style="--c:'+R.kat(tt(r)).c+'"':"")+'><div><b>'+esc(x.l)+'</b><small>'+x.s+(r?" · diisi "+(r.o==="menteri"?"menteri":r.o==="kpsdm"?"KPSDM":"contoh"):"")+'</small></div>'+(r?'<strong style="font:700 18px var(--serif)">'+fm(tt(r))+'<small style="display:inline;font:500 12px var(--sans)">/'+R.MAX+'</small></strong>'+kcp(tt(r)):'<span class="pill">Belum dinilai</span>')+'<button class="btn sm '+(r?"":"gold")+'" data-a="sk" data-i="'+i+'">'+(r?"Ubah":"Isi")+'</button></div>';
   }).join("");
   $("t-nil").innerHTML=o;
 }
-function subjects(u){return [{j:"unit",n:"",l:u.nama,s:"Penilaian kementerian"}].concat(u.anggota.map(function(n,i){return {j:"anggota",n:n,l:n,s:i?"Anggota":u.jab};}));}
 $("t-nil").onchange=function(e){if(e.target.id==="np")NP=e.target.value;if(e.target.id==="nu")NU=e.target.value;drawN();};
 $("t-nil").onclick=function(e){
   var b=e.target.closest("[data-a]");if(!b)return;
@@ -177,21 +177,21 @@ $("t-nil").onclick=function(e){
   var x=subjects(find(U,function(z){return z.slug===NU;}))[+b.getAttribute("data-i")],r=recN(NP,NU,x.j,x.n);
   SK=x;SKv=r?r.s.slice():[];
   $("sk-t").textContent=x.l+" · "+find(S.periode,function(p){return p.id===NP;}).nama;
-  $("sk-leg").innerHTML=R.legend();R.rows($("sk-rows"),SKv,null);$("sk-c").value=r?(r.c||""):"";$("sk-del").hidden=!r;
+  $("sk-leg").innerHTML=R.legend();R.rows($("sk-rows"),SKv,null,x.j);$("sk-c").value=r?(r.c||""):"";$("sk-del").hidden=!r;
   $("dlg-sk").showModal();
 };
 $("sk-x").onclick=function(){$("dlg-sk").close();};
 $("sk-ok").onclick=function(){
-  if(SKv.filter(Boolean).length<10){toast("Lengkapi 10 indikator.");return;}
+  if(SKv.filter(Boolean).length<5){toast("Lengkapi 5 indikator.");return;}
   $("dlg-sk").close();act("nilai_simpan",{p:NP,u:NU,j:SK.j,n:SK.n,s:Array.prototype.slice.call(SKv),c:$("sk-c").value},"Nilai disimpan.");
 };
 $("sk-del").onclick=function(){if(!confirm("Hapus nilai ini?"))return;$("dlg-sk").close();act("nilai_simpan",{p:NP,u:NU,j:SK.j,n:SK.n,s:null},"Nilai dihapus.");};
 
-/* ===== Grafik: pie (donat), batang, garis, radar ===== */
+/* ===== Grafik: donat, batang, garis, radar (skala 5 sampai 25) ===== */
 var PAL=["#14705a","#c9962c","#3f6fb5","#b3261e","#7a4fa3","#d9742a","#2a9d8f","#8a6a2f","#e76f9a","#5b8c2a","#0d2a38","#6c757d"];
-var SHORT=["Program","Kualitas","Disiplin","Tgg. jawab","Inisiatif","Komunikasi","Kerja sama","Problem solving","Komitmen","Evaluasi"];
-var GS={p:null,k:"*",a:"",o:"u"};
-var legend=function(it){return '<div class="lg">'+it.map(function(x){return '<span><i style="background:'+x.c+'"></i>'+esc(x.n)+(x.v!=null&&x.dash==null?" ("+x.v+")":"")+'</span>';}).join("")+'</div>';};
+var SHORT={menteri:["Program","Pelaksanaan","Koordinasi","Kontribusi","Evaluasi"],anggota:["Kualitas","Disiplin","Tgg. jawab","Inisiatif","Kerja sama"]};
+var GS={p:null,k:"*",a:"",o:"m"};
+var legend=function(it){return '<div class="lg">'+it.map(function(x){return '<span><i style="background:'+x.c+'"></i>'+esc(x.n)+(x.v!=null&&x.dash==null&&!Array.isArray(x.v)?" ("+x.v+")":"")+'</span>';}).join("")+'</div>';};
 function donut(it){
   var tot=it.reduce(function(a,x){return a+x.v;},0);if(!tot)return '<p class="empty" style="margin:0">Belum ada data.</p>';
   var C=2*Math.PI*40,off=0,s='<svg viewBox="0 0 120 120" class="ch-d" role="img" aria-label="Sebaran kategori">';
@@ -200,15 +200,15 @@ function donut(it){
 }
 function hbars(it){
   if(!it.length)return '<p class="empty" style="margin:0">Belum ada data.</p>';
-  return it.map(function(x){return '<div class="bh"><span>'+esc(x.n)+'</span><div class="tr"><i style="width:'+x.v*2+'%;background:'+x.c+'"></i></div><b>'+fm(x.v)+'</b></div>';}).join("");
+  return it.map(function(x){return '<div class="bh"><span>'+esc(x.n)+'</span><div class="tr"><i style="width:'+x.v/R.MAX*100+'%;background:'+x.c+'"></i></div><b>'+fm(x.v)+'</b></div>';}).join("");
 }
 function lines(labels,ser){
   ser=ser.filter(function(s){return s.v.some(function(v){return v!=null;});});
   if(!ser.length)return '<p class="empty" style="margin:0">Belum ada data.</p>';
-  var W=480,H=240,L=34,Rr=12,T=12,B=28,n=labels.length;
-  var x=function(i){return L+(n<2?(W-L-Rr)/2:i*(W-L-Rr)/(n-1));},y=function(v){return T+(50-v)/40*(H-T-B);};
+  var W=480,H=240,L=34,Rr=24,T=12,B=28,n=labels.length;
+  var x=function(i){return L+(n<2?(W-L-Rr)/2:i*(W-L-Rr)/(n-1));},y=function(v){return T+(R.MAX-v)/20*(H-T-B);};
   var s='<svg viewBox="0 0 '+W+' '+H+'" class="ch-l" role="img" aria-label="Progres per periode">';
-  [10,20,30,40,50].forEach(function(g){s+='<line x1="'+L+'" x2="'+(W-Rr)+'" y1="'+y(g)+'" y2="'+y(g)+'" class="gr"/><text x="'+(L-6)+'" y="'+(y(g)+4)+'" text-anchor="end" class="ax">'+g+'</text>';});
+  [5,10,15,20,25].forEach(function(g){s+='<line x1="'+L+'" x2="'+(W-Rr)+'" y1="'+y(g)+'" y2="'+y(g)+'" class="gr"/><text x="'+(L-6)+'" y="'+(y(g)+4)+'" text-anchor="end" class="ax">'+g+'</text>';});
   labels.forEach(function(t,i){s+='<text x="'+x(i)+'" y="'+(H-8)+'" text-anchor="middle" class="ax">'+esc(t)+'</text>';});
   ser.forEach(function(se){
     var d="",pen=false;
@@ -218,51 +218,56 @@ function lines(labels,ser){
   });
   return s+'</svg>'+legend(ser);
 }
-function radar(ser){
+function radar(ser,kind){
   ser=ser.filter(function(s){return s.v;});
   if(!ser.length)return '<p class="empty" style="margin:0">Belum ada data.</p>';
-  var cx=150,cy=140,Rd=100,pt=function(i,v){var a=-Math.PI/2+i*Math.PI/5,r=Rd*v/5;return [cx+r*Math.cos(a),cy+r*Math.sin(a)];};
-  var s='<svg viewBox="0 0 300 290" class="ch-r" role="img" aria-label="Profil 10 indikator">';
-  [1,2,3,4,5].forEach(function(g){s+='<polygon points="'+SHORT.map(function(_,i){return pt(i,g).join(",");}).join(" ")+'" class="gr"/>';});
-  SHORT.forEach(function(t,i){var e=pt(i,5),l=pt(i,5.65);s+='<line x1="'+cx+'" y1="'+cy+'" x2="'+e[0]+'" y2="'+e[1]+'" class="gr"/><text x="'+l[0]+'" y="'+(l[1]+4)+'" text-anchor="middle" class="ax"><title>'+esc(R.IND[i][0])+'</title>'+(i+1)+'</text>';});
+  var SH=SHORT[kind],N=SH.length,IND=R.ind(kind);
+  var cx=150,cy=140,Rd=100,pt=function(i,v){var a=-Math.PI/2+i*2*Math.PI/N,r=Rd*v/5;return [cx+r*Math.cos(a),cy+r*Math.sin(a)];};
+  var s='<svg viewBox="0 0 300 290" class="ch-r" role="img" aria-label="Profil 5 indikator">';
+  [1,2,3,4,5].forEach(function(g){s+='<polygon points="'+SH.map(function(_,i){return pt(i,g).join(",");}).join(" ")+'" class="gr"/>';});
+  SH.forEach(function(t,i){var e=pt(i,5),l=pt(i,5.65);s+='<line x1="'+cx+'" y1="'+cy+'" x2="'+e[0]+'" y2="'+e[1]+'" class="gr"/><text x="'+l[0]+'" y="'+(l[1]+4)+'" text-anchor="middle" class="ax"><title>'+esc(IND[i][0])+'</title>'+(i+1)+'</text>';});
   ser.forEach(function(se){s+='<polygon points="'+se.v.map(function(v,i){return pt(i,v).join(",");}).join(" ")+'" fill="'+se.c+'" fill-opacity=".16" stroke="'+se.c+'" stroke-width="2.2"/>';});
-  return s+'</svg>'+legend(ser)+'<ol class="ind">'+R.IND.map(function(x){return '<li>'+esc(x[0])+'</li>';}).join("")+'</ol>';
+  return s+'</svg>'+legend(ser)+'<ol class="ind">'+IND.map(function(x){return '<li>'+esc(x[0])+'</li>';}).join("")+'</ol>';
 }
-function avg(rs){if(!rs.length)return null;return R.IND.map(function(_,i){return rs.reduce(function(a,r){return a+r.s[i];},0)/rs.length;});}
+function avg(rs){if(!rs.length)return null;return [0,1,2,3,4].map(function(i){return rs.reduce(function(a,r){return a+r.s[i];},0)/rs.length;});}
 function drawG(){
   var ps=PS(),el=$("t-gr");
   if(!S.nilai.length){el.innerHTML='<div class="empty">Belum ada nilai. Grafik muncul setelah ada penilaian.</div>';return;}
   if(!GS.p||!find(ps,function(p){return p.id===GS.p;}))GS.p=ps[ps.length-1].id;
   var u=GS.k!=="*"&&find(U,function(x){return x.slug===GS.k;});
   if(!u)GS.a="";
-  var c='<div class="panel"><div class="row"><select id="gp" aria-label="Periode">'+ps.map(function(p){return '<option value="'+p.id+'"'+(p.id===GS.p?" selected":"")+'>'+esc(p.nama)+'</option>';}).join("")+'</select><select id="gk" aria-label="Kementerian"><option value="*">Semua bagian</option>'+U.map(function(x){return '<option value="'+x.slug+'"'+(x.slug===GS.k?" selected":"")+'>'+esc(x.pendek)+'</option>';}).join("")+'</select>'+
-    (u?'<select id="ga" aria-label="Anggota"><option value="">Semua anggota</option>'+u.anggota.map(function(n){return '<option'+(n===GS.a?" selected":"")+'>'+esc(n)+'</option>';}).join("")+'</select>':'<select id="go" aria-label="Objek diagram"><option value="u"'+(GS.o==="u"?" selected":"")+'>Diagram: kementerian</option><option value="a"'+(GS.o==="a"?" selected":"")+'>Diagram: anggota</option></select>')+'</div></div>';
+  var c='<div class="panel"><div class="row"><select id="gp" aria-label="Periode">'+ps.map(function(p){return '<option value="'+p.id+'"'+(p.id===GS.p?" selected":"")+'>'+esc(p.nama)+'</option>';}).join("")+'</select><select id="gk" aria-label="Bagian"><option value="*">Semua bagian</option>'+U.map(function(x){return '<option value="'+x.slug+'"'+(x.slug===GS.k?" selected":"")+'>'+esc(x.pendek)+'</option>';}).join("")+'</select>'+
+    (u?'<select id="ga" aria-label="Orang"><option value="">Semua orang</option>'+u.anggota.map(function(n,i){return '<option value="'+esc(n)+'"'+(n===GS.a?" selected":"")+'>'+esc(n)+(i?"":" ("+u.jab+")")+'</option>';}).join("")+'</select>':'<select id="go" aria-label="Objek diagram"><option value="m"'+(GS.o==="m"?" selected":"")+'>Diagram: menteri/kepala</option><option value="a"'+(GS.o==="a"?" selected":"")+'>Diagram: anggota</option></select>')+'</div></div>';
   var p=GS.p,ix=ps.map(function(x){return x.id;}).indexOf(p),pv=ix>0?ps[ix-1]:null,pn=find(ps,function(x){return x.id===p;}).nama;
-  var inP=function(pp){return S.nilai.filter(function(x){return x.p===pp;});};
-  var uR=function(pp,s){return find(S.nilai,function(x){return x.p===pp&&x.u===s&&x.j==="unit";});};
-  var mR=function(pp,s){return S.nilai.filter(function(x){return x.p===pp&&x.u===s&&x.j==="anggota";});};
-  var pR=function(pp,s,n){return find(S.nilai,function(x){return x.p===pp&&x.u===s&&x.j==="anggota"&&x.n===n;});};
+  var sel=function(pp,j,us){return S.nilai.filter(function(x){return x.p===pp&&x.j===j&&(!us||x.u===us);});};
+  var pR=function(pp,us,n){return find(S.nilai,function(x){return x.p===pp&&x.u===us&&x.n===n;});};
+  var mean=function(rs){return rs.length?rs.reduce(function(a,r){return a+tt(r);},0)/rs.length:null;};
+  var kindA=u&&GS.a?(u.anggota[0]===GS.a?"menteri":"anggota"):null;
   /* donat: sebaran kategori */
-  var rs=u?mR(p,u.slug):inP(p).filter(function(x){return x.j===(GS.o==="a"?"anggota":"unit");});
+  var rs=u?S.nilai.filter(function(x){return x.p===p&&x.u===u.slug;}):sel(p,GS.o==="a"?"anggota":"menteri");
   var cnt=R.KAT.map(function(k){return {n:k.n,c:k.c,v:0};});
   rs.forEach(function(x){cnt[R.KAT.indexOf(R.kat(tt(x)))].v++;});
   /* batang: skor total */
-  var bi=u?inP(p).filter(function(x){return x.u===u.slug;}).map(function(x){return {n:x.j==="unit"?"Kementerian":x.n,v:tt(x)};}):U.map(function(x){var r=uR(p,x.slug);return r&&{n:x.pendek,v:tt(r)};}).filter(Boolean);
+  var bi;
+  if(u)bi=S.nilai.filter(function(x){return x.p===p&&x.u===u.slug;}).map(function(x){return {n:x.n,v:tt(x)};});
+  else if(GS.o==="a")bi=U.map(function(x){var m=mean(sel(p,"anggota",x.slug));return m!=null&&{n:x.pendek,v:m};}).filter(Boolean);
+  else bi=U.map(function(x){var r=sel(p,"menteri",x.slug)[0];return r&&{n:x.pendek,v:tt(r)};}).filter(Boolean);
   bi.sort(function(a,b){return b.v-a.v;});bi.forEach(function(x){x.c=R.kat(x.v).c;});
+  var bt=u?"Skor total orang di bagian ini (maks "+R.MAX+")":GS.o==="a"?"Rata-rata anggota per bagian (maks "+R.MAX+")":"Skor total menteri/kepala (maks "+R.MAX+")";
   /* garis: progres per periode */
   var lab=ps.map(function(q){return q.nama.slice(0,3)+" "+q.id.slice(2,4);}),ser;
-  if(!u)ser=U.map(function(x,i){return {n:x.pendek,c:PAL[i%PAL.length],v:ps.map(function(q){var r=uR(q.id,x.slug);return r?tt(r):null;})};});
+  if(!u)ser=U.map(function(x,i){return {n:x.pendek,c:PAL[i%PAL.length],v:ps.map(function(q){var rr=sel(q.id,GS.o==="a"?"anggota":"menteri",x.slug);return GS.o==="a"?mean(rr):(rr[0]?tt(rr[0]):null);})};});
   else{
-    ser=[{n:"Kementerian",c:PAL[0],v:ps.map(function(q){var r=uR(q.id,u.slug);return r?tt(r):null;})},
-      {n:"Rata-rata anggota",c:PAL[1],dash:1,v:ps.map(function(q){var m=mR(q.id,u.slug);return m.length?m.reduce(function(a,r){return a+tt(r);},0)/m.length:null;})}];
-    if(GS.a)ser.push({n:GS.a,c:PAL[2],v:ps.map(function(q){var r=pR(q.id,u.slug,GS.a);return r?tt(r):null;})});
+    ser=[{n:u.anggota[0]+" ("+u.jab+")",c:PAL[0],v:ps.map(function(q){var r=pR(q.id,u.slug,u.anggota[0]);return r?tt(r):null;})},
+      {n:"Rata-rata anggota",c:PAL[1],dash:1,v:ps.map(function(q){return mean(sel(q.id,"anggota",u.slug));})}];
+    if(GS.a&&kindA==="anggota")ser.push({n:GS.a,c:PAL[2],v:ps.map(function(q){var r=pR(q.id,u.slug,GS.a);return r?tt(r):null;})});
   }
-  /* radar: 10 indikator */
-  var rd;
-  if(u&&GS.a){var a1=pR(p,u.slug,GS.a),a0=pv&&pR(pv.id,u.slug,GS.a);rd=[{n:GS.a+" · "+pn,c:PAL[0],v:a1&&a1.s},{n:pv?"Sebelumnya · "+pv.nama:"",c:PAL[1],v:a0&&a0.s}];}
-  else if(u){var k1=uR(p,u.slug);rd=[{n:"Kementerian",c:PAL[0],v:k1&&k1.s},{n:"Rata-rata anggota",c:PAL[1],v:avg(mR(p,u.slug))}];}
-  else rd=[{n:"Rata-rata kementerian · "+pn,c:PAL[0],v:avg(inP(p).filter(function(x){return x.j==="unit";}))},{n:pv?"Sebelumnya · "+pv.nama:"",c:PAL[1],v:pv&&avg(inP(pv.id).filter(function(x){return x.j==="unit";}))}];
-  c+='<div class="gr2"><div class="panel"><h2>Sebaran kategori</h2>'+donut(cnt)+'</div><div class="panel"><h2>Skor total (maks 50)</h2>'+hbars(bi)+'</div><div class="panel"><h2>Progres per periode</h2>'+lines(lab,ser)+'</div><div class="panel"><h2>Profil 10 indikator</h2>'+radar(rd)+'</div></div>';
+  /* radar: 5 indikator (menteri dan anggota punya indikator berbeda, jadi satu radar satu jenis) */
+  var rd,rk,rt;
+  if(kindA){rk=kindA;rt="Profil 5 indikator · "+GS.a;var a1=pR(p,u.slug,GS.a),a0=pv&&pR(pv.id,u.slug,GS.a);rd=[{n:pn,c:PAL[0],v:a1&&a1.s},{n:pv?pv.nama:"",c:PAL[1],v:a0&&a0.s}];}
+  else if(u){rk="anggota";rt="Profil indikator · rata-rata anggota";rd=[{n:pn,c:PAL[0],v:avg(sel(p,"anggota",u.slug))},{n:pv?pv.nama:"",c:PAL[1],v:pv&&avg(sel(pv.id,"anggota",u.slug))}];}
+  else{rk=GS.o==="a"?"anggota":"menteri";rt="Profil indikator · rata-rata "+(rk==="menteri"?"menteri/kepala":"anggota");rd=[{n:pn,c:PAL[0],v:avg(sel(p,rk))},{n:pv?pv.nama:"",c:PAL[1],v:pv&&avg(sel(pv.id,rk))}];}
+  c+='<div class="gr2"><div class="panel"><h2>Sebaran kategori</h2>'+donut(cnt)+'</div><div class="panel"><h2>'+bt+'</h2>'+hbars(bi)+'</div><div class="panel"><h2>Progres per periode</h2>'+lines(lab,ser)+'</div><div class="panel"><h2>'+esc(rt)+'</h2>'+radar(rd,rk)+'</div></div>';
   el.innerHTML=c;
 }
 $("t-gr").onchange=function(e){var i=e.target.id;if(i==="gp")GS.p=e.target.value;if(i==="gk"){GS.k=e.target.value;GS.a="";}if(i==="ga")GS.a=e.target.value;if(i==="go")GS.o=e.target.value;drawG();};
@@ -274,9 +279,9 @@ $("seed").onclick=function(){
   ["2026-10","2026-11","2026-12"].forEach(function(id,pi){
     db.periode.push({id:id,nama:BLN[+id.slice(5)-1]+" 2026",status:"buka",terbit:true,token:"contoh0000"});
     U.forEach(function(u,ui){
-      [{j:"unit",n:""}].concat(u.anggota.map(function(n){return {j:"anggota",n:n};})).forEach(function(x){
-        var s=[],b=3+(ui%3)*.4+pi*.3;for(var i=0;i<10;i++)s.push(Math.max(1,Math.min(5,Math.round(b+(Math.random()-.5)*2.2))));
-        db.nilai.push({p:id,u:u.slug,j:x.j,n:x.n,s:s,c:"",o:"contoh",t:t});
+      u.anggota.forEach(function(n,mi){
+        var s=[],b=3+(ui%3)*.4+pi*.3;for(var i=0;i<5;i++)s.push(Math.max(1,Math.min(5,Math.round(b+(Math.random()-.5)*2.2))));
+        db.nilai.push({p:id,u:u.slug,j:mi?"anggota":"menteri",n:n,s:s,c:"",o:"contoh",t:t});
       });
       db.kirim.push({p:id,u:u.slug,t:t});
     });

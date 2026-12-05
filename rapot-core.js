@@ -1,4 +1,4 @@
-/* rapot-core.js: instrumen penilaian (10 indikator, skala 1-5), hitungan, dan sambungan data.
+/* rapot-core.js: instrumen penilaian (5 indikator menteri + 5 indikator anggota, skala 1-5), hitungan, dan sambungan data.
    Bagian ENGINE disalin apa adanya ke apps-script-rapot.gs.txt, jadi aturan di situs dan di server sama. */
 /*ENGINE*/
 var RapotEngine=(function(){
@@ -6,7 +6,7 @@ var RapotEngine=(function(){
   var ok=function(o){o=o||{};o.ok=true;return o;},er=function(e){return {ok:false,error:e};};
   function find(a,f){for(var i=0;i<a.length;i++)if(f(a[i]))return a[i];return null;}
   function txt(v,n){return String(v==null?"":v).replace(/[\u0000-\u001f]/g," ").trim().slice(0,n);}
-  function skorOk(s){if(!Array.isArray(s)||s.length!==10)return false;for(var i=0;i<10;i++)if(s[i]!==Math.floor(s[i])||!(s[i]>=1&&s[i]<=5))return false;return true;}
+  function skorOk(s){if(!Array.isArray(s)||s.length!==5)return false;for(var i=0;i<5;i++)if(s[i]!==Math.floor(s[i])||!(s[i]>=1&&s[i]<=5))return false;return true;}
   function per(db,id){return find(db.periode,function(p){return p.id===id;});}
   function sesi(db,s){var m=/^(\d{4}-\d{2})\.([a-z0-9]{8,16})$/.exec(String(s||""));var p=m&&per(db,m[1]);return p&&p.token===m[2]?p:null;}
   function upsert(db,p,u,j,n,s,c,o,t){
@@ -15,7 +15,8 @@ var RapotEngine=(function(){
     r.s=s;r.c=c;r.o=o;r.t=t;
   }
   var SLUG=/^[a-z0-9-]{2,60}$/;
-  /* db = {periode:[{id,nama,status,terbit,token}], nilai:[{p,u,j,n,s,c,o,t}], kirim:[{p,u,t}]}. Perubahan ditandai db.d=1 */
+  /* db = {periode:[{id,nama,status,terbit,token}], nilai:[{p,u,j,n,s,c,o,t}], kirim:[{p,u,t}]}. Perubahan ditandai db.d=1
+     nilai.j = "menteri" (kepala bagian, dinilai KPSDM) atau "anggota" (dinilai menterinya); nilai.n = nama orangnya; s = 5 skor 1-5. */
   function handle(db,q,cfg){
     var a=q.aksi,now=cfg.now(),p,u,i;
     if(a==="publik"){
@@ -70,8 +71,8 @@ var RapotEngine=(function(){
     }
     if(a==="nilai_simpan"){
       p=per(db,q.p);u=txt(q.u,60);
-      var j=q.j==="unit"?"unit":"anggota",nm=j==="unit"?"":txt(q.n,80);
-      if(!p||!SLUG.test(u)||(j==="anggota"&&!nm))return er("data");
+      var j=q.j==="menteri"?"menteri":"anggota",nm=txt(q.n,80);
+      if(!p||!SLUG.test(u)||!nm)return er("data");
       if(q.s===null){
         db.nilai=db.nilai.filter(function(x){return !(x.p===p.id&&x.u===u&&x.j===j&&x.n===nm);});
         db.d=1;return ok();
@@ -95,19 +96,24 @@ var RapotEngine=(function(){
 var EP=window.RAPOT_ENDPOINT||"",KEY="samasta-rapot-uji-v1";
 var R=window.Rapot={mode:EP?"server":"uji",KEY:KEY,BLN:RapotEngine.BLN};
 
-/* Instrumen: 10 indikator dan skala 1-5 */
-R.IND=[
-  ["Pencapaian Program Kerja","Tingkat keberhasilan merealisasikan program kerja yang telah direncanakan."],
-  ["Kualitas Hasil Kerja","Kualitas, ketelitian, dan kesesuaian hasil pekerjaan dengan standar yang ditetapkan."],
-  ["Kedisiplinan","Ketepatan waktu, kehadiran, dan kepatuhan terhadap kesepakatan organisasi."],
-  ["Tanggung Jawab","Kesungguhan dalam menjalankan amanah dan menyelesaikan tugas hingga tuntas."],
-  ["Inisiatif dan Proaktivitas","Kemampuan mengambil langkah, memberikan ide, dan bekerja tanpa harus selalu diarahkan."],
-  ["Komunikasi dan Koordinasi","Kemampuan berkomunikasi, memberikan informasi, dan berkoordinasi dengan anggota maupun kementerian lain."],
-  ["Kerja Sama Tim","Kemampuan bekerja sama, saling membantu, dan menjaga hubungan profesional dalam tim."],
-  ["Problem Solving","Kemampuan mengidentifikasi masalah, mengambil keputusan, dan mencari solusi."],
-  ["Komitmen dan Loyalitas","Konsistensi dalam berkontribusi, menjaga komitmen, dan mendukung tujuan organisasi."],
-  ["Evaluasi dan Pengembangan","Kemampuan menerima masukan, melakukan perbaikan, dan meningkatkan kapasitas diri maupun kementerian."]
+/* Instrumen: skala 1-5. Menteri/kepala bagian dinilai KPSDM (5 indikator), anggota dinilai menterinya (5 indikator). */
+R.IND_M=[
+  ["Pencapaian Program Kerja","Sejauh mana program kerja yang direncanakan berhasil direalisasikan sesuai target."],
+  ["Kualitas Pelaksanaan Program","Mutu pelaksanaan program: persiapan, jalannya kegiatan, dan hasil yang dirasakan penerima manfaat."],
+  ["Efektivitas Koordinasi Internal","Kemampuan menggerakkan anggota, membagi tugas secara adil, dan menjaga komunikasi di dalam bagian."],
+  ["Kontribusi terhadap Organisasi","Sumbangan nyata bagi tujuan BEM, termasuk kerja sama dan dukungan kepada bagian lain."],
+  ["Evaluasi dan Pengembangan Kementerian","Kebiasaan mengevaluasi kinerja, menindaklanjuti masukan, dan mengembangkan bagian beserta anggotanya."]
 ];
+R.IND_A=[
+  ["Kualitas Hasil Kerja","Ketelitian dan kesesuaian hasil pekerjaan dengan standar yang ditetapkan."],
+  ["Kedisiplinan","Ketepatan waktu, kehadiran, dan kepatuhan terhadap kesepakatan organisasi."],
+  ["Tanggung Jawab","Kesungguhan menjalankan amanah dan menyelesaikan tugas hingga tuntas."],
+  ["Inisiatif dan Proaktivitas","Kemampuan mengambil langkah dan memberi ide tanpa harus selalu diarahkan."],
+  ["Kerja Sama dan Komunikasi","Kemampuan bekerja sama, saling membantu, dan berkoordinasi dengan baik di dalam tim."]
+];
+R.IND=R.IND_A;
+R.ind=function(kind){return kind==="menteri"?R.IND_M:R.IND_A;};
+R.MAX=25;
 R.SKALA=[
   ["Sangat Kurang","Tidak memenuhi ekspektasi dan sering mengabaikan tanggung jawab."],
   ["Kurang","Memenuhi sebagian kecil ekspektasi, tetapi masih banyak kekurangan."],
@@ -115,14 +121,18 @@ R.SKALA=[
   ["Baik","Memenuhi sebagian besar ekspektasi dengan konsisten dan berkualitas."],
   ["Sangat Baik","Melampaui ekspektasi, menunjukkan inisiatif, dan memberikan kontribusi nyata."]
 ];
+/* Kategori memakai persen dari nilai maksimum (25) */
 R.KAT=[
-  {n:"Sangat Baik",c:"#14705a",min:90,r:"45–50"},{n:"Baik",c:"#3f8a7a",min:76,r:"38–44"},
-  {n:"Cukup",c:"#c9962c",min:60,r:"30–37"},{n:"Kurang",c:"#d9742a",min:40,r:"20–29"},
-  {n:"Sangat Kurang",c:"#b3261e",min:0,r:"10–19"}
+  {n:"Sangat Baik",c:"#14705a",min:90,r:"23–25"},{n:"Baik",c:"#3f8a7a",min:76,r:"19–22"},
+  {n:"Cukup",c:"#c9962c",min:60,r:"15–18"},{n:"Kurang",c:"#d9742a",min:40,r:"10–14"},
+  {n:"Sangat Kurang",c:"#b3261e",min:0,r:"5–9"}
 ];
 R.VCOL=["","#b3261e","#d9742a","#c9962c","#3f8a7a","#14705a"];
 R.tot=function(s){return s.reduce(function(a,b){return a+b;},0);};
-R.kat=function(t){var p=t*2;for(var i=0;i<4;i++)if(p>=R.KAT[i].min)return R.KAT[i];return R.KAT[4];};
+R.kat=function(t){var p=t/R.MAX*100;for(var i=0;i<4;i++)if(p>=R.KAT[i].min)return R.KAT[i];return R.KAT[4];};
+/* Nilai lama (10 indikator, sebelum revisi) dan nilai bentuk "unit" tidak dipakai lagi */
+R.valid=function(x){return !!x&&Array.isArray(x.s)&&x.s.length===5&&(x.j==="menteri"||x.j==="anggota")&&!!x.n;};
+R.slug=function(t){return String(t||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");};
 
 /* Bagian (kementerian, biro, inspektorat) dari anggota.js. Pimpinan inti (Presiden, Wapres, Sekjen) tidak ikut. */
 R.units=function(){
@@ -133,9 +143,19 @@ R.units=function(){
   });
 };
 
-/* Baris nilai 1-5 untuk 10 indikator. val = array (diubah langsung). */
-R.rows=function(el,val,on){
-  el.innerHTML=R.IND.map(function(x,i){
+/* Daftar orang (menteri/kepala dan anggota) dari anggota.js. Urutan pertama tiap bagian adalah menteri/kepala. */
+R.people=function(){
+  var L=[];
+  R.units().forEach(function(u){u.anggota.forEach(function(n,i){
+    var q=u.profil[i]||{},lead=i===0;
+    L.push({nama:n,slug:R.slug(n),unit:u,i:i,lead:lead,kind:lead?"menteri":"anggota",jab:lead?u.jab:"Anggota",foto:q.foto});
+  });});
+  return L;
+};
+
+/* Baris nilai 1-5 untuk 5 indikator. val = array (diubah langsung), kind = "menteri" atau "anggota". */
+R.rows=function(el,val,on,kind){
+  el.innerHTML=R.ind(kind).map(function(x,i){
     return '<div class="rs-r"><div class="rs-t"><b>'+(i+1)+'. '+x[0]+'</b><small>'+x[1]+'</small></div><div class="rs-b" role="radiogroup" aria-label="'+x[0]+'">'+
       [1,2,3,4,5].map(function(n){return '<button type="button" role="radio" aria-checked="'+(val[i]===n)+'" data-i="'+i+'" data-v="'+n+'">'+n+'</button>';}).join("")+'</div></div>';
   }).join("");

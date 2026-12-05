@@ -11,7 +11,7 @@ var RapotEngine=(function(){
   var ok=function(o){o=o||{};o.ok=true;return o;},er=function(e){return {ok:false,error:e};};
   function find(a,f){for(var i=0;i<a.length;i++)if(f(a[i]))return a[i];return null;}
   function txt(v,n){return String(v==null?"":v).replace(/[\u0000-\u001f]/g," ").trim().slice(0,n);}
-  function skorOk(s){if(!Array.isArray(s)||s.length!==10)return false;for(var i=0;i<10;i++)if(s[i]!==Math.floor(s[i])||!(s[i]>=1&&s[i]<=5))return false;return true;}
+  function skorOk(s){if(!Array.isArray(s)||s.length!==5)return false;for(var i=0;i<5;i++)if(s[i]!==Math.floor(s[i])||!(s[i]>=1&&s[i]<=5))return false;return true;}
   function per(db,id){return find(db.periode,function(p){return p.id===id;});}
   function sesi(db,s){var m=/^(\d{4}-\d{2})\.([a-z0-9]{8,16})$/.exec(String(s||""));var p=m&&per(db,m[1]);return p&&p.token===m[2]?p:null;}
   function upsert(db,p,u,j,n,s,c,o,t){
@@ -20,7 +20,8 @@ var RapotEngine=(function(){
     r.s=s;r.c=c;r.o=o;r.t=t;
   }
   var SLUG=/^[a-z0-9-]{2,60}$/;
-  /* db = {periode:[{id,nama,status,terbit,token}], nilai:[{p,u,j,n,s,c,o,t}], kirim:[{p,u,t}]}. Perubahan ditandai db.d=1 */
+  /* db = {periode:[{id,nama,status,terbit,token}], nilai:[{p,u,j,n,s,c,o,t}], kirim:[{p,u,t}]}. Perubahan ditandai db.d=1
+     nilai.j = "menteri" (kepala bagian, dinilai KPSDM) atau "anggota" (dinilai menterinya); nilai.n = nama orangnya; s = 5 skor 1-5. */
   function handle(db,q,cfg){
     var a=q.aksi,now=cfg.now(),p,u,i;
     if(a==="publik"){
@@ -75,8 +76,8 @@ var RapotEngine=(function(){
     }
     if(a==="nilai_simpan"){
       p=per(db,q.p);u=txt(q.u,60);
-      var j=q.j==="unit"?"unit":"anggota",nm=j==="unit"?"":txt(q.n,80);
-      if(!p||!SLUG.test(u)||(j==="anggota"&&!nm))return er("data");
+      var j=q.j==="menteri"?"menteri":"anggota",nm=txt(q.n,80);
+      if(!p||!SLUG.test(u)||!nm)return er("data");
       if(q.s===null){
         db.nilai=db.nilai.filter(function(x){return !(x.p===p.id&&x.u===u&&x.j===j&&x.n===nm);});
         db.d=1;return ok();

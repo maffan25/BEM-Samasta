@@ -2,24 +2,38 @@ PANDUAN RAPOT KINERJA SAMASTA
 =============================
 
 FILE
-- rapot-core.js     : instrumen 10 indikator, skala 1-5, kategori, dan sambungan data (jangan diedit)
-- rapot-app.js      : halaman publik #rapot, #rapot/<bagian>, #rapot/<bagian>/<YYYY-MM>, #rapot/isi/<kode>
+- rapot-core.js     : instrumen penilaian (5 indikator menteri, 5 indikator anggota, skala 1-5), kategori, dan sambungan data
+- rapot-app.js      : halaman publik #rapot (daftar orang), #rapot/<bagian>/<nama>[/<YYYY-MM>] (rapot pribadi), #rapot/isi/<kode> (formulir menteri)
 - rapot.css         : tampilan
 - rapot-config.js   : alamat Google Apps Script (diisi sekali)
 - admin-rapot.html  : admin KPSDM (password, periode, barcode, penilaian, grafik)
-- apps-script-rapot.gs.txt : backend Google Sheets
-- Diubah: index.html (tautan CSS/JS, halaman rapot, PF_OPEN untuk profil), sop-app.js (rute #rapot/...)
-- Dihapus: rapot.js lama (nilai 0-100). admin-rapot.html lama diganti.
+- apps-script-rapot.gs.txt : backend Google Sheets (aturan penilaiannya sama dengan rapot-core.js)
+- Diubah: index.html (versi file CSS/JS), rapot-app.js, rapot-core.js, rapot.css, admin-rapot.html, apps-script-rapot.gs.txt
+
+TAMPILAN PUBLIK
+- #rapot menampilkan semua menteri/kepala dan anggota, bisa dicari berdasarkan nama dan disaring per jenis bagian.
+- Ketuk satu nama untuk membuka rapot pribadinya. Rapot tersusun seperti dokumen buku panduan:
+  1 Identitas, 2 Ringkasan nilai, 3 Tabel penilaian, 4 Perkembangan per periode, 5 Catatan penilai, 6 Skala dan predikat.
+- Bila orang itu punya lebih dari satu periode, pilihan periode muncul di atas dokumen.
+
+INSTRUMEN
+- Menteri/kepala bagian dinilai KPSDM pada 5 indikator:
+  1 Pencapaian Program Kerja, 2 Kualitas Pelaksanaan Program, 3 Efektivitas Koordinasi Internal,
+  4 Kontribusi terhadap Organisasi, 5 Evaluasi dan Pengembangan Kementerian.
+- Anggota dinilai menterinya pada 5 indikator:
+  1 Kualitas Hasil Kerja, 2 Kedisiplinan, 3 Tanggung Jawab, 4 Inisiatif dan Proaktivitas, 5 Kerja Sama dan Komunikasi.
+  (Teks indikator ada di rapot-core.js: R.IND_M untuk menteri, R.IND_A untuk anggota.)
+- Skala 1-5, nilai maksimum 25. Kategori: 23-25 Sangat Baik, 19-22 Baik, 15-18 Cukup, 10-14 Kurang, 5-9 Sangat Kurang.
+- Nilai lama (10 indikator) tidak ditampilkan lagi, tetapi tidak dihapus dari penyimpanan.
 
 ALUR
 1. KPSDM buka admin-rapot.html, masuk dengan password.
 2. Tab Periode: pilih bulan dan tahun, Tambah. Tekan Barcode, bagikan ke para menteri dan kepala.
-3. Menteri scan, pilih bagiannya, menilai tiap anggota (10 indikator, 1-5), Kirim. Bagian yang sudah mengirim
+3. Menteri scan, pilih bagiannya, menilai tiap anggotanya (5 indikator, 1-5), Kirim. Bagian yang sudah mengirim
    hilang dari pilihan periode itu. Salah kirim: KPSDM tekan "Buka lagi".
-4. Tab Penilaian: KPSDM menilai kementerian dan ketuanya, dan bisa mengoreksi nilai anggota.
+4. Tab Penilaian: KPSDM menilai menteri/kepala tiap bagian (5 indikator), dan bisa mengoreksi nilai anggota.
 5. Tekan "Tampilkan di situs" agar rapot bulan itu muncul di #rapot.
-6. Tab Grafik: donat, batang, garis, radar per periode, kementerian, atau anggota.
-Kategori (total 10 indikator, maks 50): 45-50 Sangat Baik, 38-44 Baik, 30-37 Cukup, 20-29 Kurang, 10-19 Sangat Kurang.
+6. Tab Grafik: donat, batang, garis, radar per periode, bagian, atau orang.
 
 MENGAKTIFKAN PENYIMPANAN BERSAMA (sekali saja, wajib agar barcode bisa dipakai banyak perangkat)
 1. Buat Google Sheet BARU khusus rapot.
