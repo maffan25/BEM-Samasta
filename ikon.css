@@ -255,3 +255,37 @@ li:last-child .tk .v{stroke-dashoffset:1;transition:stroke-dashoffset .35s .95s}
 .pd-book.open .pd-sheet s::after{transform:scaleX(1)}
 .pd-book.na .pd-scene{filter:saturate(.35) brightness(.92)}
 @media (prefers-reduced-motion:reduce){.pd-scene *{animation:none!important;transition:none!important}}
+
+/* ===== Perbaikan tampilan HP (v5.2) =====
+   - Rapot: isi kartu tidak lagi keluar dari kartu, judul "Rapot" tidak tertutup kartu
+   - Panduan: judul "Panduan" selalu terlihat penuh (kartu turun sedikit, judul dikecilkan)
+   - SOP: judul "Langkah kerja" tidak menabrak sisi kanan kartu
+   Font Fraunces lebih lebar daripada font cadangan, jadi ukuran dibuat longgar. */
+.ik-rapot .ik-bind{left:5%;top:5%;width:60%;height:80%;padding-top:12px}
+.ik-rapot .ik-bind b{font-size:27px}
+.ik-rapot .ik-card{right:4%;bottom:5%;width:62%;height:69%;padding:11px 11px;gap:8px;overflow:hidden}
+.ik-rapot .rp-top{gap:8px}
+.ik-rapot .rp-ring{width:44px;height:44px}
+.ik-rapot .rp-ring circle{stroke-width:6}
+.ik-rapot .rp-ring b{font-size:19px}
+.ik-rapot .rp-nm{gap:6px}.ik-rapot .rp-nm s{height:6px}
+.ik-rapot .rp-rows{gap:8px}
+.ik-rapot .rp-row{gap:6px}
+.ik-rapot .rp-row svg{width:17px;height:17px;padding:3px}
+.ik-rapot .rp-row s{height:7px}
+.ik-rapot:is(.ik:hover,.pd-teaser:hover .ik,.ik.play) .ik-card{transform:rotate(1deg) translate(3px,-2px)}
+.ik-rapot:is(.ik:hover,.pd-teaser:hover .ik,.ik.play) .ik-bind{transform:rotate(-7deg) translate(-4px,-1px)}
+
+.ik-guide .ik-bind{left:4%;top:7%;width:58%;height:78%;padding:12px 12px 0 18px}
+.ik-guide .ik-bind b{font-size:21px;white-space:nowrap}
+.ik-guide .ik-card{right:4%;bottom:5%;width:58%;height:69%;padding:19px 12px 0;gap:6px}
+.ik-guide .gd-list{gap:7px;font-size:9px}
+.ik-guide:is(.ik:hover,.pd-teaser:hover .ik,.ik.play) .ik-card{transform:rotate(1deg) translate(3px,-2px)}
+.ik-guide:is(.ik:hover,.pd-teaser:hover .ik,.ik.play) .ik-bind{transform:rotate(-7deg) translate(-4px,-1px)}
+
+.ik-sop .ik-bind{padding-top:12px}
+.ik-sop .ik-bind b{font-size:26px}
+.ik-sop .ik-card{right:4%;width:60%;padding:22px 13px 0 12px}
+.ik-sop .ik-card strong{font-size:12.5px;white-space:nowrap;padding:0 10px 3px 0;min-width:0;max-width:100%;overflow:hidden}
+.ik-sop:is(.ik:hover,.pd-teaser:hover .ik,.ik.play) .ik-card{transform:rotate(1deg) translate(3px,-3px)}
+.ik-sop:is(.ik:hover,.pd-teaser:hover .ik,.ik.play) .ik-bind{transform:rotate(-8deg) translate(-4px,-1px)}
