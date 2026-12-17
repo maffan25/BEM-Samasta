@@ -61,19 +61,6 @@ window.CORNER = {
  },
  "corner": [
   {
-   "id": "kesma",
-   "nama": "Kementerian Kesejahteraan Mahasiswa",
-   "singkat": "Kesma",
-   "tagline": "Kesejahteraan mahasiswa",
-   "deskripsi": "Layanan dan program kesejahteraan mahasiswa akan hadir di corner ini.",
-   "warna": "emas",
-   "ikon": "megafon",
-   "status": "segera",
-   "unit": "Kementerian Kesejahteraan Mahasiswa (Kesma)",
-   "menu": [],
-   "event": []
-  },
-  {
    "id": "irjen",
    "nama": "Inspektorat Jenderal",
    "singkat": "Irjen",
